@@ -2,3 +2,8 @@
 .director-tip{margin:0 0 18px;background:#f4f8f3}.director-tip h3{margin:0 0 6px;font-size:17px}.director-tip p:not(.eyebrow){margin:0;color:#52665a;font-size:13px;line-height:1.75}
 .app-shell{max-width:100%;min-width:0}.sidebar{left:0;top:0;overflow-y:auto}main{min-width:0;max-width:none}.two-column{grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr)}.two-column>*{min-width:0}.check-list li,.deadline-card p,.notice-card p{overflow-wrap:anywhere}.form-grid>*{min-width:0}
 @media(max-width:1100px){.two-column{grid-template-columns:minmax(0,1fr)}}
+/* Keep the application inside the visible viewport even at browser zoom. */
+.app-shell{display:block;width:100%}main{width:auto;max-width:calc(100% - 252px);margin-left:252px}.two-column,.right-stack,.rules-card,.check-list li span:last-child{min-width:0;max-width:100%}
+@media(max-width:1500px){.two-column{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){main{margin-left:76px;max-width:calc(100% - 76px)}}
+@media(max-width:600px){main{margin-left:0;max-width:100%}}
