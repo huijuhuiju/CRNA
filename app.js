@@ -259,13 +259,12 @@ if (!$('#booking-window-hint')) {
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(apps)); if(!window.firebaseBackend?.enabled)return Promise.resolve(); return window.firebaseBackend.syncApplications(apps).then(()=>window.firebaseBackend.syncLeaveHistory(apps)).catch(error=>{console.error('Firebase 同步失敗：',error);toast('資料庫同步失敗，請確認網路後重新送出。');}); }
 function parseDate(s) { return new Date(`${s}T00:00:00`); }
 function addDays(date, n) { const d = new Date(date); d.setDate(d.getDate() + n); return d; }
-function iso(d) { return d.toISOString().slice(0,10); }
+function iso(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function daysBetween(start, end) { return Math.floor((parseDate(end) - parseDate(start)) / 86400000) + 1; }
 function fiscalYear(date) { const d = parseDate(date); return d.getFullYear() + (d.getMonth() >= 6 ? 1 : 0); }
 function fiscalLabel(year) { return `${year - 1911} 年度`; }
 function formatDate(s) { const d = parseDate(s); return `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`; }
 function deadlineFor(start) {
-  if (typeof isManager === 'function' && isManager()) return new Date(8640000000000000);
   const d = parseDate(start), month = d.getMonth() - 3;
   const year = d.getFullYear() + Math.floor(month / 12), targetMonth = (month + 12) % 12;
   const lastDay = new Date(year, targetMonth + 1, 0).getDate();
@@ -293,11 +292,11 @@ function checkRequest(start, end, plan, applicantId = currentUser.id) {
   checks.push([!existingPlan || existingPlan === plan ? 'ok':'bad', '同一院方年度僅能選擇一種方案']);
   if (plan === 'one') checks.push([!samePeriod ? 'ok':'bad', !samePeriod ? `方案一的${period === 'jul-dec' ? '7–12 月' : '1–6 月'}時段尚未使用` : samePeriodPending ? `方案一：此時段已有審核中申請；如需重新申請，請先取消之前送出的申請` : `方案一：此人已使用${period === 'jul-dec' ? '7–12 月' : '1–6 月'}名額，本次不可再次申請`]);
   if (plan === 'two') checks.push([planTwoApps.length === 0 ? 'ok':'bad', planTwoApps.length === 0 ? '方案二於院方年度內尚未申請' : planTwoPending ? '方案二已有審核中申請；如需重新申請，請先取消之前送出的申請' : '方案二於院方年度內已使用']);
-  checks.push([now <= deadline ? 'ok':'bad', `送件截止：${deadline.getFullYear()}/${deadline.getMonth()+1}/${deadline.getDate()} 23:59`]);
+  checks.push([isManager() || now <= deadline ? 'ok':'bad', isManager() ? '主管送件不受截止日限制' : `送件截止：${deadline.getFullYear()}/${deadline.getMonth()+1}/${deadline.getDate()} 23:59`]);
   checks.push([$('#cv1-check').checked ? 'ok':'bad', '已確認不與 CV1 course 衝突']);
   return { valid: checks.every(c=>c[0] === 'ok'), checks, days, deadline };
 }
-function refreshForm() { const applicantId=sessionUserId(),result = checkRequest(dateInput.value,endInput.value,planInput.value,applicantId); const list = $('#check-list'); list.innerHTML = result.checks.map(([state,text])=>`<li><span class="check-dot ${state}"></span><span>${text}</span></li>`).join(''); if(dateInput.value && endInput.value && result.days > 0) $('#calculation').innerHTML=`<strong>${result.days} 天</strong> 預約區間 ${formatDate(dateInput.value)}–${formatDate(endInput.value)}`; else $('#calculation').innerHTML='<span>請選擇日期以計算長假天數</span>'; if(result.deadline) $('#deadline-copy').textContent = `本次申請最晚於 ${result.deadline.getFullYear()}/${result.deadline.getMonth()+1}/${result.deadline.getDate()} 23:59 送出`;
+function refreshForm() { const applicantId=sessionUserId(),result = checkRequest(dateInput.value,endInput.value,planInput.value,applicantId); const list = $('#check-list'); list.innerHTML = result.checks.map(([state,text])=>`<li><span class="check-dot ${state}"></span><span>${text}</span></li>`).join(''); if(dateInput.value && endInput.value && result.days > 0) $('#calculation').innerHTML=`<strong>${result.days} 天</strong> 預約區間 ${formatDate(dateInput.value)}–${formatDate(endInput.value)}`; else $('#calculation').innerHTML='<span>請選擇日期以計算長假天數</span>'; if(result.deadline) $('#deadline-copy').textContent = isManager() ? '主管送件不受截止日限制' : `本次申請最晚於 ${result.deadline.getFullYear()}/${result.deadline.getMonth()+1}/${result.deadline.getDate()} 23:59 送出`;
 }
 function renderMine() { const mine = apps.filter(a=>a.userId===sessionUserId()&&a.status!=='deleted'); const fy = fiscalYear(new Date().toISOString().slice(0,10)); const active = mine.filter(a=>fiscalYear(a.start)===fy && ['pending','approved','lottery'].includes(a.status)); const p1=active.filter(a=>a.plan==='one').length,p2=active.filter(a=>a.plan==='two').length; $('#my-summary').innerHTML=`<article class="summary-card"><span>方案一已申請</span><b>${p1} / 2</b></article><article class="summary-card"><span>方案二已申請</span><b>${p2} / 1</b></article><article class="summary-card"><span>目前院方年度</span><b>${fiscalLabel(fy)}</b></article><article class="summary-card"><span>提示</span><b style="font-size:14px;font-family:inherit">核准以正式班表為準</b></article>`; $('#my-applications').innerHTML=mine.length?mine.map(a=>`<tr><td>${formatDate(a.start)}<br>至 ${formatDate(a.end)}</td><td>${planName(a.plan)}</td><td>${a.days} 天</td><td>${statusTag(a.status)}</td><td>${a.status==='pending'?`<button class="mini-btn danger" data-cancel="${a.id}">取消申請</button>`:'—'}</td></tr>`).join(''):'<tr><td colspan="5">尚無申請資料</td></tr>';
 }
