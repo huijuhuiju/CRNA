@@ -1,4 +1,26 @@
 let editingAccountUid = null;
+// Editing a profile cannot reset another user's Firebase Auth password.
+// Prevent the existing form from silently accepting a password it cannot save.
+document.addEventListener('click', event => {
+  if (event.target.closest('[data-edit-employee]')) setTimeout(() => {
+    const input=document.querySelector('#account-password');
+    if(input && editingAccountUid){input.value='';input.disabled=true;input.placeholder='此處無法重設密碼';input.title='人員資料編修不會變更登入密碼';}
+  },0);
+  if (event.target.closest('#cancel-account-edit')) setTimeout(() => {
+    const input=document.querySelector('#account-password');if(input){input.disabled=false;input.title='';}
+  },0);
+},true);
+document.addEventListener('submit',event=>{
+  if(event.target.id==='account-form' && editingAccountUid && document.querySelector('#account-password')?.value){
+    event.preventDefault();event.stopImmediatePropagation();
+    toast('人員資料編修無法重設登入密碼；請使用 Firebase Authentication 處理。');
+  }
+},true);
+document.addEventListener('reset',event=>{
+  if(event.target.id==='account-form') setTimeout(()=>{
+    const input=document.querySelector('#account-password');if(input){input.disabled=false;input.title='';}
+  },0);
+},true);
 // 載入初期先提供安全預設值，避免歷年總覽在帳號資料初始化前中斷登入功能。
 var accounts = [];
 var activeAccount = null;
