@@ -7,7 +7,9 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const database = getDatabase(app);
 const loginDomain = "crna-61e20.firebaseapp.com";
-const authEmail = (account) => { const value = String(account).trim(); return value.includes("@") ? value : `${value.toLowerCase()}@${loginDomain}`; };
+// Firebase Auth stores employee-number accounts as lowercase generated emails.
+// Normalise either login form (employee number or full email) the same way.
+const authEmail = (account) => { const value = String(account).trim().toLowerCase(); return value.includes("@") ? value : `${value}@${loginDomain}`; };
 const roleForTitle = (jobTitle) => jobTitle === "技術主任" ? "director" : jobTitle === "系統管理者" ? "admin" : jobTitle === "CV Leader" ? "cvLeader" : "staff";
 const groupForTitle = (jobTitle) => (["麻醉專科護理師", "麻醉訓練專科護理師", "事務員"].includes(jobTitle) ? "clinical" : jobTitle === "護理師" ? "nursing" : jobTitle === "助理員" ? "assistant" : null);
 const roleText = (role) => ({ staff: "人員", director: "技術主任", admin: "系統管理者", cvLeader: "CV Leader" }[role] || role);
@@ -110,6 +112,10 @@ async function changeOwnPassword(newPassword) {
   if (!auth.currentUser) throw new Error("請先登入後再修改密碼。");
   if (typeof newPassword !== "string" || newPassword.length < 6) throw new Error("新密碼至少需要 6 個字元。");
   await updatePassword(auth.currentUser, newPassword);
+  // End the old session after a credential change.  This makes the next step
+  // unambiguous: the employee must authenticate once with the new password.
+  await signOut(auth);
+  return { signedOut: true };
 }
 
 async function clearTrialLeaveData() {

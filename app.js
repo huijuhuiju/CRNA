@@ -488,8 +488,17 @@ $('#change-password-form')?.addEventListener('submit',async event=>{
   if(password!==confirmation){showError('兩次輸入的新密碼不一致。');return;}
   try{
     await window.firebaseBackend.changeOwnPassword(password);
+    const employeeNo=activeAccount?.id||'';
     event.target.reset();
-    toast('個人密碼已更新。請妥善保管新密碼。');
+    // Firebase has deliberately signed the employee out after the password
+    // update.  Return to a clean login state so the new password is tested
+    // immediately instead of leaving an old session visible on screen.
+    activeAccount=null;
+    $('#login-id').value=employeeNo;
+    $('#login-password').value='';
+    $('#login-panel').classList.remove('hidden');
+    showView('apply');
+    toast('密碼已更新，請以新密碼重新登入。');
   }catch(error){
     showError(error.code==='auth/requires-recent-login'?'為保障帳號安全，請先登出再以目前密碼重新登入後修改。':(error.message||'密碼修改失敗，請稍後再試。'));
   }
